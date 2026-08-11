@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Ruleta Griega</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Georgia', serif;
+    background: linear-gradient(135deg, #0a2463 0%, #1e6091 50%, #168aad 100%);
+    min-height: 100vh;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 {
+    color: #ffd700;
+    text-shadow: 2px 2px 4px #000;
+    margin: 10px 0 20px;
+    font-size: 2.5em;
+    letter-spacing: 2px;
+  }
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    max-width: 700px;
+  }
+  .wheel-wrap {
+    position: relative;
+    width: 420px;
+    height: 420px;
+  }
+  .pointer {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 18px solid transparent;
+    border-right: 18px solid transparent;
+    border-top: 30px solid #ffd700;
+    z-index: 5;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+  }
+  .wheel {
+    --rot: 0deg;
+    width: 420px;
+    height: 420px;
+    border-radius: 50%;
+    border: 8px solid #ffd700;
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.5), inset 0 0 30px rgba(0,0,0,0.3);
+    transition: transform 5s cubic-bezier(0.17, 0.67, 0.21, 0.99);
+    position: relative;
+    overflow: hidden;
+    transform: rotate(var(--rot));
+  }
+  .segment-label {
+    position: absolute;
+    color: #fff;
+    font-weight: bold;
+    font-size: 15px;
+    text-shadow: 1px 1px 2px #000, -1px -1px 2px #000;
+    pointer-events: none;
+    text-align: center;
+    width: 40px;
+    z-index: 3;
+  }
+  .center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80px;
+    height: 80px;
+    background: radial-gradient(circle, #ffd700, #b8860b);
+    border-radius: 50%;
+    border: 4px solid #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    z-index: 4;
+    box-shadow: 0 0 15px rgba(0,0,0,0.5);
+  }
+  .controls { display: flex; gap: 12px; }
+  button {
+    padding: 14px 28px;
+    font-size: 18px;
+    background: linear-gradient(180deg, #ffd700, #b8860b);
+    color: #0a2463;
+    border: 2px solid #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    font-family: inherit;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+  }
+  button:active:not(:disabled) { transform: translateY(0); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal.active { display: flex; }
+  .modal-content {
+    background: linear-gradient(135deg, #0a2463, #1e6091);
+    border: 4px solid #ffd700;
+    border-radius: 16px;
+    padding: 30px;
+    max-width: 600px;
+    width: 100%;
+    box-shadow: 0 0 40px rgba(255, 215, 0, 0.4);
+  }
+  .question-num {
+    color: #ffd700;
+    font-size: 14px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .question {
+    font-size: 22px;
+    text-align: center;
+    margin-bottom: 24px;
+    color: #fff;
+    line-height: 1.4;
+  }
+  .answers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .answer {
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid #ffd700;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    font-size: 16px;
+    font-family: inherit;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .answer:hover:not(:disabled) {
+    background: rgba(255, 215, 0, 0.2);
+    transform: scale(1.02);
+  }
+  .answer.correct {
+    background: #2d6a4f;
+    border-color: #95d5b2;
+  }
+  .answer.wrong {
+    background: #9d0208;
+    border-color: #ffb3b3;
+  }
+  .answer:disabled { cursor: default; }
+  .score {
+    background: rgba(0,0,0,0.3);
+    padding: 8px 16px;
+    border-radius: 20px;
+    border: 1px solid #ffd700;
+  }
+  .victory {
+    text-align: center;
+    color: #ffd700;
+    font-size: 28px;
+  }
+  .victory p { color: #fff; font-size: 18px; margin-top: 12px; }
+  .reset-btn {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    padding: 10px 18px;
+    font-size: 16px;
+    background: linear-gradient(180deg, #ffd700, #b8860b);
+    color: #0a2463;
+    border: 2px solid #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    font-family: inherit;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    z-index: 50;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .reset-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+  }
+  .reset-btn:active { transform: translateY(0); }
+  .author-tag {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    color: #fff;
+    font-size: 16px;
+    font-weight: bold;
+    text-shadow: 1px 1px 2px #000;
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+  <button class="reset-btn" id="resetBtn">↺ Resetear</button>
+  <div class="author-tag">@AlfreditoEnDelprover</div>
+  <h1>⚱ Ruleta Griega ⚱</h1>
+  <div class="score">Respondidas: <span id="score">0</span> / 20</div>
+
+  <div class="stage">
+    <div class="wheel-wrap" id="wheelWrap">
+      <div class="pointer"></div>
+      <div class="wheel" id="wheel"></div>
+      <div class="center">Ω</div>
+    </div>
+    <div class="controls">
+      <button id="spinBtn">Girar Ruleta</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal">
+    <div class="modal-content" id="modalContent"></div>
+  </div>
+
+<script>
+const QUESTIONS = [
+  { q: "¿Dónde viven los dioses griegos?", a: ["En el bosque", "En el Olimpo", "En el mar", "En una cueva"], c: 1 },
+  { q: "¿Quién es el dios del rayo y el trueno?", a: ["Poseidón", "Ares", "Zeus", "Apolo"], c: 2 },
+  { q: "¿Qué dios tiene un tridente y vive en el mar?", a: ["Zeus", "Poseidón", "Hermes", "Hades"], c: 1 },
+  { q: "¿Cuántos dioses principales viven en el Olimpo?", a: ["10", "8", "12", "15"], c: 2 },
+  { q: "¿Quién es la diosa de la sabiduría y la guerra?", a: ["Hera", "Afrodita", "Atenea", "Artemisa"], c: 2 },
+  { q: "¿Cómo se llama el caballo alado de la mitología?", a: ["Pegaso", "Tornado", "Rayo", "Bucefalo"], c: 0 },
+  { q: "¿Quién es el mensajero de los dioses?", a: ["Ares", "Hermes", "Apolo", "Dionisio"], c: 1 },
+  { q: "¿Qué criatura tiene cabeza de toro y cuerpo de hombre?", a: ["Centauro", "Minotauro", "Cíclope", "Hidra"], c: 1 },
+  { q: "¿Quién es la diosa del amor y la belleza?", a: ["Hera", "Atenea", "Afrodita", "Deméter"], c: 2 },
+  { q: "¿Qué animal acompaña a la diosa Atenea?", a: ["Águila", "Búho", "Delfín", "Caballo"], c: 1 },
+  { q: "¿Quién es el dios del sol, la música y la poesía?", a: ["Hermes", "Ares", "Apolo", "Dionisio"], c: 2 },
+  { q: "¿Quién abrió una caja que soltó males al mundo?", a: ["Helena", "Pandora", "Medusa", "Atenea"], c: 1 },
+  { q: "¿Cómo se llama la esposa de Zeus?", a: ["Hera", "Afrodita", "Perséfone", "Hestia"], c: 0 },
+  { q: "¿Qué héroe es muy fuerte y hizo 12 trabajos difíciles?", a: ["Perseo", "Teseo", "Heracles", "Aquiles"], c: 2 },
+  { q: "¿Quién es el dios de la guerra?", a: ["Apolo", "Ares", "Hermes", "Hefesto"], c: 1 },
+  { q: "¿Qué monstruo tiene serpientes en la cabeza en vez de pelo?", a: ["Pegaso", "Medusa", "Minotauro", "Hidra"], c: 1 },
+  { q: "¿Quién es el padre de Zeus?", a: ["Urano", "Cronos", "Atlas", "Nuestro"], c: 1 },
+  { q: "¿Qué dios tiene un casco que te hace invisible?", a: ["Zeus", "Poseidón", "Hades", "Ares"], c: 2 },
+  { q: "¿Cuántas musas inspiraban a los artistas?", a: ["7", "8", "9", "10"], c: 2 },
+  { q: "¿Qué regalo usaron los griegos para entrar a Troya?", a: ["Un caballo de madera", "Una corona", "Un barco", "Una espada"], c: 0 }
+];
+
+const COLORS = ['#1e6091', '#168aad', '#2a9d8f', '#264653', '#e76f51', '#f4a261'];
+let activeIndices = QUESTIONS.map((_, i) => i);
+let currentRotation = 0;
+let spinning = false;
+let answered = 0;
+
+const wheel = document.getElementById('wheel');
+const wheelWrap = document.getElementById('wheelWrap');
+const spinBtn = document.getElementById('spinBtn');
+const modal = document.getElementById('modal');
+const modalContent = document.getElementById('modalContent');
+const scoreEl = document.getElementById('score');
+
+function buildWheel() {
+  wheel.innerHTML = '';
+  wheelWrap.querySelectorAll('.segment-label').forEach(l => l.remove());
+  const total = activeIndices.length;
+  const slice = 360 / total;
+  let stops = [];
+  for (let i = 0; i < total; i++) {
+    const color = COLORS[i % COLORS.length];
+    const start = (i * slice).toFixed(2);
+    const end = ((i + 1) * slice).toFixed(2);
+    stops.push(`${color} ${start}deg ${end}deg`);
+  }
+  wheel.style.background = `conic-gradient(from -${slice/2}deg, ${stops.join(', ')})`;
+
+  const cx = 210, cy = 210, r = 155;
+  for (let i = 0; i < total; i++) {
+    const angle = slice * i;
+    const rad = (angle - 90) * Math.PI / 180;
+    const x = cx + r * Math.cos(rad);
+    const y = cy + r * Math.sin(rad);
+    const label = document.createElement('div');
+    label.className = 'segment-label';
+    label.textContent = i + 1;
+    label.style.left = x + 'px';
+    label.style.top = y + 'px';
+    label.style.transform = 'translate(-50%, -50%)';
+    wheelWrap.appendChild(label);
+  }
+}
+
+function spin() {
+  if (spinning || activeIndices.length === 0) return;
+  spinning = true;
+  spinBtn.disabled = true;
+  const total = activeIndices.length;
+  const slice = 360 / total;
+  const targetIdx = Math.floor(Math.random() * total);
+  const extraSpins = 5 + Math.floor(Math.random() * 3);
+  const currentVisual = ((currentRotation % 360) + 360) % 360;
+  const targetVisual = (360 - slice * targetIdx) % 360;
+  let delta = (targetVisual - currentVisual + 360) % 360;
+  if (delta < 30) delta += 360;
+  const finalRotation = extraSpins * 360 + delta;
+  currentRotation += finalRotation;
+  wheel.style.setProperty('--rot', currentRotation + 'deg');
+  setTimeout(() => {
+    spinning = false;
+    showQuestion(activeIndices[targetIdx], targetIdx);
+  }, 5200);
+}
+
+function showQuestion(qIdx, positionInWheel) {
+  const data = QUESTIONS[qIdx];
+  const numLabel = positionInWheel + 1;
+  modalContent.innerHTML = `
+    <div class="question-num">Pregunta ${numLabel}</div>
+    <div class="question">${data.q}</div>
+    <div class="answers" id="answers"></div>
+  `;
+  modal.classList.add('active');
+  const answersEl = document.getElementById('answers');
+  const buttons = [];
+  data.a.forEach((ans, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'answer';
+    btn.textContent = ans;
+    btn.addEventListener('click', () => handleAnswer(btn, i, data.c, qIdx, positionInWheel, buttons));
+    answersEl.appendChild(btn);
+    buttons.push(btn);
+  });
+}
+
+function handleAnswer(btn, chosen, correct, qIdx, positionInWheel, buttons) {
+  if (btn.disabled) return;
+  buttons.forEach(b => { b.disabled = true; b.classList.remove('correct', 'wrong'); });
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    answered++;
+    scoreEl.textContent = answered;
+    setTimeout(() => {
+      activeIndices = activeIndices.filter(i => i !== qIdx);
+      modal.classList.remove('active');
+      spinBtn.disabled = false;
+      if (activeIndices.length === 0) {
+        showVictory();
+      } else {
+        buildWheel();
+      }
+    }, 900);
+  } else {
+    btn.classList.add('wrong');
+    buttons[correct].classList.add('correct');
+    setTimeout(() => {
+      modal.classList.remove('active');
+      spinBtn.disabled = false;
+    }, 1400);
+  }
+}
+
+function showVictory() {
+  modalContent.innerHTML = `
+    <div class="victory">
+      🏛 ¡Olimpia te saluda! 🏛
+      <p>Has respondido todas las preguntas: ${answered}/20</p>
+      <button onclick="resetGame(); modal.classList.remove('active');" style="margin-top:20px">Volver a jugar</button>
+    </div>
+  `;
+  modal.classList.add('active');
+  spinBtn.disabled = true;
+}
+
+function resetGame() {
+  activeIndices = QUESTIONS.map((_, i) => i);
+  currentRotation = 0;
+  spinning = false;
+  answered = 0;
+  scoreEl.textContent = answered;
+  spinBtn.disabled = false;
+  wheel.style.setProperty('--rot', '0deg');
+  buildWheel();
+}
+
+spinBtn.addEventListener('click', spin);
+document.getElementById('resetBtn').addEventListener('click', resetGame);
+buildWheel();
+
+function syncLabels() {
+  const transform = getComputedStyle(wheel).transform;
+  if (transform && transform !== 'none') {
+    const m = new DOMMatrix(transform);
+    const R = Math.atan2(m.b, m.a) * 180 / Math.PI;
+    const total = activeIndices.length;
+    if (total > 0) {
+      const slice = 360 / total;
+      const labels = wheelWrap.querySelectorAll('.segment-label');
+      labels.forEach((label, i) => {
+        const localAngle = i * slice - R;
+        let segIdx = Math.round(localAngle / slice) % total;
+        if (segIdx < 0) segIdx += total;
+        label.textContent = segIdx + 1;
+      });
+    }
+  }
+  requestAnimationFrame(syncLabels);
+}
+requestAnimationFrame(syncLabels);
+</script>
+</body>
+</html>
